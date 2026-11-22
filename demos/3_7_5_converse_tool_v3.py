@@ -709,7 +709,13 @@ tool_registry  = get_tool_registry()
 opt_model_id_list = [
     "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
     "global.anthropic.claude-sonnet-4-20250514-v1:0",
+    "global.openai.gpt-6.2-astra",
+    "global.openai.gpt-6.2-sol",
     "global.openai.gpt-6.1-terra",
+    "global.openai.gpt-6.1-sol",
+    "global.openai.gpt-6-astra",
+    "global.openai.gpt-6-sol",
+    "global.openai.gpt-6-luna",
     "cohere.command-r-v1:0",
     "cohere.command-r-plus-v1:0",
     "meta.llama3-8b-instruct-v1:0",

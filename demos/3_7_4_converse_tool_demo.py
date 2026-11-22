@@ -358,8 +358,8 @@ def build_display_messages(history):
 
 # Models come from FOUNDATION_MODELS (cmn/bedrock_models.py), limited to models
 # that can call tools while streaming (this page uses converse_stream with
-# toolConfig), and to fast and light models: no Opus / Fable, no large-tier models
-opt_model_excluded = ("opus", "fable", "nova-pro", "70b", "large")
+# toolConfig), and to fast and light models: no Opus / Fable / GPT Astra / Grok / Kimi K3, no large-tier models
+opt_model_excluded = ("opus", "fable", "astra", "grok", "kimi-k3", "devstral", "nova-pro", "70b", "large")
 opt_model_list = [
     model for model in FOUNDATION_MODELS.listed_models()
     if model.is_feature_supported(Feature.STREAMING_TOOL_USE)

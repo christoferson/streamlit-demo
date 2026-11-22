@@ -44,6 +44,10 @@ class Provider(_StringEnum):
     QWEN = "Qwen"
     NVIDIA = "NVIDIA"
     WRITER = "Writer"
+    XAI = "xAI"
+    MOONSHOT = "Moonshot AI"
+    ZAI = "Z.AI"
+    MINIMAX = "MiniMax"
 
 
 class Feature(_StringEnum):
@@ -212,6 +216,8 @@ OPENAI_STYLE = InferenceParameterSet(
     InferenceParameter("top_k", 0, 0, 500, is_supported=False),
 )
 
+# GPT-5.4 and later, Grok 4.6 / 4.7, Kimi K3 / K3.1: "This model doesn't support
+# the temperature field" (same for topP).
 OPENAI_GPT_5_6 = InferenceParameterSet(
     InferenceParameter("max_tokens", 1, 2048, 4096),
     InferenceParameter("temperature", 0, 0.9, 5, is_supported=False),
@@ -307,10 +313,11 @@ class FoundationModelCatalog:
 
 _ANTHROPIC, _AMAZON, _OPENAI, _META, _MISTRAL = Provider.ANTHROPIC, Provider.AMAZON, Provider.OPENAI, Provider.META, Provider.MISTRAL
 _COHERE, _GOOGLE, _QWEN, _NVIDIA, _WRITER = Provider.COHERE, Provider.GOOGLE, Provider.QWEN, Provider.NVIDIA, Provider.WRITER
-_DEEPSEEK = Provider.DEEPSEEK
+_DEEPSEEK, _XAI, _MOONSHOT, _ZAI, _MINIMAX = Provider.DEEPSEEK, Provider.XAI, Provider.MOONSHOT, Provider.ZAI, Provider.MINIMAX
 
 FOUNDATION_MODELS = FoundationModelCatalog([
     # --- Anthropic: Fable ---
+    FoundationModel("global.anthropic.claude-fable-5-2", "Claude Fable 5.2", _ANTHROPIC, CLAUDE_NO_SAMPLING_64K),
     FoundationModel("global.anthropic.claude-fable-5-1", "Claude Fable 5.1", _ANTHROPIC, CLAUDE_NO_SAMPLING_64K),
     FoundationModel("global.anthropic.claude-fable-5", "Claude Fable 5.0", _ANTHROPIC, CLAUDE_NO_SAMPLING_64K),
     FoundationModel("us.anthropic.claude-fable-5", "Claude Fable 5.0", _ANTHROPIC, CLAUDE_NO_SAMPLING_64K, listed=False),
@@ -358,11 +365,20 @@ FOUNDATION_MODELS = FoundationModelCatalog([
     FoundationModel("amazon.nova-micro-v1:0", "Amazon Nova Micro", _AMAZON, NOVA, NO_VISION, listed=False),
 
     # --- OpenAI ---
+    FoundationModel("global.openai.gpt-6.2-astra", "GPT-6.2 Astra", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
+    FoundationModel("global.openai.gpt-6.2-sol", "GPT-6.2 Sol", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
     FoundationModel("global.openai.gpt-6.1-terra", "GPT-6.1 Terra", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
     FoundationModel("us.openai.gpt-6.1-terra", "GPT-6.1 Terra", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS, listed=False),
+    FoundationModel("global.openai.gpt-6.1-sol", "GPT-6.1 Sol", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
+    FoundationModel("global.openai.gpt-6-astra", "GPT-6 Astra", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
+    FoundationModel("global.openai.gpt-6-sol", "GPT-6 Sol", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
+    FoundationModel("global.openai.gpt-6-luna", "GPT-6 Luna", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
     FoundationModel("global.openai.gpt-5.6-terra", "GPT-5.6 Terra", _OPENAI, OPENAI_GPT_5_6, TEXT_TOOLS),
     FoundationModel("global.openai.gpt-5.6-sol", "GPT-5.6 Sol", _OPENAI, OPENAI_GPT_5_6, TEXT_TOOLS),
     FoundationModel("global.openai.gpt-5.6-luna", "GPT-5.6 Luna", _OPENAI, OPENAI_GPT_5_6, TEXT_TOOLS),
+    # GPT-5.5 accepts image blocks but answers as if none were sent
+    FoundationModel("global.openai.gpt-5.5", "GPT-5.5", _OPENAI, OPENAI_GPT_5_6, TEXT_ONLY_TOOLS),
+    FoundationModel("global.openai.gpt-5.4", "GPT-5.4", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
     # safeguard models: the converse page used to hit KeyError: 'text' on their stream
     FoundationModel("openai.gpt-oss-safeguard-120b", "gpt-oss-safeguard 120B", _OPENAI, OPENAI_STYLE, TEXT_TOOLS),
     FoundationModel("openai.gpt-oss-safeguard-20b", "gpt-oss-safeguard 20B", _OPENAI, OPENAI_STYLE, TEXT_TOOLS),
@@ -383,6 +399,12 @@ FOUNDATION_MODELS = FoundationModelCatalog([
     FoundationModel("meta.llama2-13b-chat-v1", "Llama 2 Chat 13B", _META, LLAMA, TEXT_NO_TOOLS, listed=False),  # end of life 2026-10-12
 
     # --- Mistral ---
+    FoundationModel("mistral.devstral-2-123b", "Devstral 2 123B", _MISTRAL, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+    FoundationModel("mistral.ministral-3-8b-instruct", "Ministral 3 8B", _MISTRAL, OPENAI_STYLE, NO_DOCUMENTS),
+    FoundationModel("mistral.ministral-3-3b-instruct", "Ministral 3 3B", _MISTRAL, OPENAI_STYLE, NO_DOCUMENTS),
+    # Voxtral: audio-understanding models; Converse text chat and tools work
+    FoundationModel("mistral.voxtral-small-24b-2507", "Voxtral Small 24B", _MISTRAL, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+    FoundationModel("mistral.voxtral-mini-3b-2507", "Voxtral Mini 3B", _MISTRAL, OPENAI_STYLE, TEXT_ONLY_TOOLS),
     FoundationModel("mistral.mistral-large-3-675b-instruct", "Mistral Large 3 675B", _MISTRAL, MISTRAL_DEFAULT, VISION_TOOLS, listed=False),
     FoundationModel("mistral.magistral-small-2509", "Magistral Small (25.09)", _MISTRAL, MISTRAL_DEFAULT, VISION_TOOLS, listed=False),
     FoundationModel("mistral.ministral-3-14b-instruct", "Ministral 3 14B", _MISTRAL, MISTRAL_DEFAULT, VISION_TOOLS, listed=False),
@@ -403,6 +425,26 @@ FOUNDATION_MODELS = FoundationModelCatalog([
     # R1: documents yes; "doesn't support tool use" (also in streaming mode)
     FoundationModel("us.deepseek.r1-v1:0", "DeepSeek R1", _DEEPSEEK, DEEPSEEK, TEXT_NO_TOOLS),
 
+    # --- xAI: Grok (reasoning: thinks before answering, needs ~2k max tokens) ---
+    FoundationModel("global.xai.grok-4.7", "Grok 4.7", _XAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
+    FoundationModel("global.xai.grok-4.6", "Grok 4.6", _XAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
+
+    # --- Moonshot AI: Kimi ---
+    FoundationModel("global.moonshotai.kimi-k3.1", "Kimi K3.1", _MOONSHOT, OPENAI_GPT_5_6, NO_DOCUMENTS),
+    FoundationModel("global.moonshotai.kimi-k3", "Kimi K3", _MOONSHOT, OPENAI_GPT_5_6, NO_DOCUMENTS),
+    FoundationModel("moonshotai.kimi-k2.5", "Kimi K2.5", _MOONSHOT, OPENAI_STYLE, NO_DOCUMENTS),
+    FoundationModel("moonshot.kimi-k2-thinking", "Kimi K2 Thinking", _MOONSHOT, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+
+    # --- Z.AI: GLM (GLM 5.3 is listed in the account but "not available for this account") ---
+    FoundationModel("zai.glm-5", "GLM 5", _ZAI, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+    FoundationModel("zai.glm-4.7", "GLM 4.7", _ZAI, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+    FoundationModel("zai.glm-4.7-flash", "GLM 4.7 Flash", _ZAI, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+
+    # --- MiniMax ---
+    FoundationModel("minimax.minimax-m2.5", "MiniMax M2.5", _MINIMAX, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+    FoundationModel("minimax.minimax-m2.1", "MiniMax M2.1", _MINIMAX, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+    FoundationModel("minimax.minimax-m2", "MiniMax M2", _MINIMAX, OPENAI_STYLE, TEXT_ONLY_TOOLS),
+
     # --- Google: Gemma ---
     FoundationModel("google.gemma-3-27b-it", "Gemma 3 27B", _GOOGLE, OPENAI_STYLE, TEXT_TOOLS),
     FoundationModel("google.gemma-3-12b-it", "Gemma 3 12B", _GOOGLE, OPENAI_STYLE, TEXT_TOOLS),
@@ -412,6 +454,7 @@ FOUNDATION_MODELS = FoundationModelCatalog([
     FoundationModel("qwen.qwen3-vl-235b-a22b", "Qwen3 VL 235B", _QWEN, OPENAI_STYLE),
     FoundationModel("qwen.qwen3-next-80b-a3b", "Qwen3 Next 80B", _QWEN, OPENAI_STYLE, TEXT_TOOLS),
     FoundationModel("qwen.qwen3-coder-next", "Qwen3 Coder Next", _QWEN, OPENAI_STYLE, TEXT_TOOLS, listed=False),
+    FoundationModel("qwen.qwen3-coder-30b-a3b-v1:0", "Qwen3 Coder 30B", _QWEN, OPENAI_STYLE, TEXT_ONLY_TOOLS),
     FoundationModel("qwen.qwen3-32b-v1:0", "Qwen3 32B", _QWEN, OPENAI_STYLE, TEXT_TOOLS, listed=False),
 
     # --- NVIDIA: Nemotron ---

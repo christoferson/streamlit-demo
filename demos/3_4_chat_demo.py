@@ -161,7 +161,9 @@ def recite_button_clicked(text):
 # providers whose native request format invoke_model() implements, and to fast
 # and light models: no Opus / Fable, no large-tier models
 opt_model_providers = (Provider.ANTHROPIC, Provider.AMAZON, Provider.META, Provider.MISTRAL)
-opt_model_excluded = ("opus", "fable", "nova-pro", "70b", "large")
+opt_model_excluded = ("opus", "fable", "nova-pro", "70b", "large",
+                      # newer Mistral models reject the [INST] prompt body: "Failed to deserialize the JSON body"
+                      "devstral", "ministral", "voxtral")
 opt_model_list = [
     model for model in FOUNDATION_MODELS.listed_models()
     if model.provider in opt_model_providers
