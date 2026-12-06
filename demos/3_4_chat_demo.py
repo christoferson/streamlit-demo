@@ -162,6 +162,8 @@ def recite_button_clicked(text):
 # and light models: no Opus / Fable, no large-tier models
 opt_model_providers = (Provider.ANTHROPIC, Provider.AMAZON, Provider.META, Provider.MISTRAL)
 opt_model_excluded = ("opus", "fable", "nova-pro", "70b", "large",
+                      # Amazon Ergo has no native body in invoke_model() (Converse only)
+                      "ergo",
                       # newer Mistral models reject the [INST] prompt body: "Failed to deserialize the JSON body"
                       "devstral", "ministral", "voxtral")
 opt_model_list = [

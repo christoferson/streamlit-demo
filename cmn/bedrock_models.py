@@ -355,6 +355,9 @@ FOUNDATION_MODELS = FoundationModelCatalog([
     FoundationModel("us.anthropic.claude-3-haiku-20240307-v1:0", "Claude Haiku 3.0", _ANTHROPIC, CLAUDE_LEGACY, listed=False),
     FoundationModel("anthropic.claude-3-haiku-20240307-v1:0", "Claude Haiku 3.0", _ANTHROPIC, CLAUDE_LEGACY, listed=False),
 
+    # --- Amazon: Ergo (parameter and feature sets are guesses; announcement 2026-12-01 lists neither) ---
+    FoundationModel("global.amazon.ergo-1.0", "Amazon Ergo 1.0", _AMAZON, OPENAI_GPT_5_6, TEXT_ONLY_TOOLS),
+
     # --- Amazon: Nova ---
     FoundationModel("us.amazon.nova-premier-v1:0", "Amazon Nova Premier", _AMAZON, NOVA, listed=False),  # end of life 2026-10-12
     # FoundationModel("global.amazon.nova-2-pro-v1:0", "Amazon Nova 2 Pro", _AMAZON, NOVA),

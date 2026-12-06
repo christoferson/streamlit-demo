@@ -709,6 +709,7 @@ tool_registry  = get_tool_registry()
 opt_model_id_list = [
     "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
     "global.anthropic.claude-sonnet-4-20250514-v1:0",
+    "global.amazon.ergo-1.0",
     "global.openai.gpt-6.2-astra",
     "global.openai.gpt-6.2-sol",
     "global.openai.gpt-6.1-terra",

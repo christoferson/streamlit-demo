@@ -30,7 +30,7 @@ Settings come from `cmn_settings.py` (`.env` / environment) unless noted. "Catal
 
 ### `3_7_5_converse_tool_v3.py` — Tool-using assistant
 - **UI:** chat. Sidebar: Model ID, Temperature (only if the model accepts it), Max Tokens, system prompt generated from the tool registry, Show Invocation Metrics, Tools list. Examples toggle with sample questions. Tool calls show inline (args and result JSON), with rich renderings below.
-- **APIs:** `converse_stream` through `ConversationManager` (unlimited tool loop). Fixed model list: Sonnet 4.5 (default), Sonnet 4, `global.openai.gpt-6.2-astra`, `global.openai.gpt-6.2-sol`, `global.openai.gpt-6.1-terra`, `global.openai.gpt-6.1-sol`, `global.openai.gpt-6-astra`, `global.openai.gpt-6-sol`, `global.openai.gpt-6-luna`, Cohere Command R / R+, Llama 3 8B / 70B, Mistral Large 2402, Kimi K2.5.
+- **APIs:** `converse_stream` through `ConversationManager` (unlimited tool loop). Fixed model list: Sonnet 4.5 (default), Sonnet 4, `global.amazon.ergo-1.0`, `global.openai.gpt-6.2-astra`, `global.openai.gpt-6.2-sol`, `global.openai.gpt-6.1-terra`, `global.openai.gpt-6.1-sol`, `global.openai.gpt-6-astra`, `global.openai.gpt-6-sol`, `global.openai.gpt-6-luna`, Cohere Command R / R+, Llama 3 8B / 70B, Mistral Large 2402, Kimi K2.5.
 - **Tools (14):** calculator, acronym, url_content, wikipedia, aws_docs, datetime, sales_data, product (NL-to-SQL on DuckDB), chart, sales_kpi, sales_forecast, sales_anomaly, pptx, pdf. Renderers: Plotly charts, product tables, KPI / anomaly / forecast cards, PPTX / PDF download links. Metrics sum per turn: tokens, latency, LLM calls, tool order.
 - **Settings:** `AWS_REGION`. Sales / product data are local.
 - **Note:** first load takes 20–40 s (imports plotting, PDF, PPTX libraries).
@@ -57,7 +57,7 @@ Settings come from `cmn_settings.py` (`.env` / environment) unless noted. "Catal
 
 ### `3_4_chat_demo.py` — Chat with native requests
 - **UI:** simple text chat. Sidebar: model picker, sliders, system message; last call's params, tokens, latency and first-byte lag.
-- **APIs:** `invoke_model_with_response_stream` with a hand-built body per provider (Anthropic Messages, Nova, Llama 3/4 prompt tokens, Mistral `[INST]`); second client for us-west-2 models. CloudWatch `put_metric_data` (namespace `App/Chat`, metric `UserInvocation`, dummy user). Models: catalog Anthropic / Amazon / Meta / Mistral, excluding large tiers.
+- **APIs:** `invoke_model_with_response_stream` with a hand-built body per provider (Anthropic Messages, Nova, Llama 3/4 prompt tokens, Mistral `[INST]`); second client for us-west-2 models. CloudWatch `put_metric_data` (namespace `App/Chat`, metric `UserInvocation`, dummy user). Models: catalog Anthropic / Amazon / Meta / Mistral, excluding large tiers and Amazon Ergo (Converse only, no native body here).
 - **Try:** same question on Claude, Nova and Llama; compare timings.
 
 **Differences:** `3_5_13` is the general chat on Converse (all models, attachments, save/load, metrics, no tools). `3_4` is the low-level InvokeModel version with per-provider bodies, text only. `3_8_01` uses the Mantle OpenAI-compatible endpoint (Responses API / Anthropic SDK) and adds web search with citations. `3_7_4` is the readable 5-tool prototype (checkboxes, 5-round cap, JSON results); `3_7_5` is the layered production version (ConversationManager, ToolRegistry, RendererRegistry, 14 tools, charts and downloads, unlimited loop).
