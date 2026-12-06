@@ -112,7 +112,7 @@ How the converse page uses them:
 
 | Set | Temperature | Top P | Top K | Max tokens (min/default/max) | Used by | Why |
 |---|---|---|---|---|---|---|
-| `CLAUDE_NO_SAMPLING_64K` | – | – | – | 4096 / 16000 / 64000 | Claude 5.x: Fable, Opus, Sonnet, Haiku | "`temperature` may only be set to 1" |
+| `CLAUDE_NO_SAMPLING_64K` | – | – | – | 4096 / 16000 / 64000 | Claude 5.x: Fable 5.2 / 5.1 / 5.0, Opus, Sonnet, Haiku | "`temperature` may only be set to 1" |
 | `CLAUDE_NO_SAMPLING_8K` | – | – | – | 4096 / 8192 / 10000 | Opus 4.7, 4.8 | No sampling parameters |
 | `CLAUDE_TEMPERATURE_AND_TOP_K_64K` | ✓ | – | ✓ | 4096 / 16000 / 64000 | Sonnet 4.6, Opus 4.5, Haiku 4.5 | "`temperature` and `top_p` cannot both be specified" |
 | `CLAUDE_TEMPERATURE_ONLY_8K` | ✓ | – | – | 4096 / 8192 / 10000 | Sonnet 4.5, Opus 4.6 (global) | Same conflict |
@@ -127,8 +127,8 @@ How the converse page uses them:
 | `DEEPSEEK` | ✓ | ✓ | – | 1 / 4096 / 32768 | DeepSeek V3.2, R1 | R1 rejects `top_k`; V3.2 caps it at 128 ("Invalid 'top_k': value '250' larger than maximum '128'"), below the page sliders' 500 |
 | `COHERE` | ✓ | ✓ (`p`) | ✓ (`k`) | 1 / 2048 / 4096 | Command R / R+ | Cohere's native names are `p` / `k` |
 | `WRITER` | ✓ | ✓ | ✓ (`top_k`) | 1 / 2048 / 4096 | Palmyra X4, X5 | X5 rejects capitalised `TopK` ("Request contains unrecognized fields") |
-| `OPENAI_STYLE` | ✓ | ✓ | – | 1 / 2048 / 4096 | Qwen, gpt-oss, Gemma, Nemotron | |
-| `OPENAI_GPT_5_6` | – | – | – | 1 / 2048 / 4096 | GPT-5.4, GPT-5.5, GPT-5.6 Terra/Sol/Luna, GPT-6 Astra/Sol/Luna, GPT-6.1 Terra/Sol, GPT-6.2 Astra/Sol | |
+| `OPENAI_STYLE` | ✓ | ✓ | – | 1 / 2048 / 4096 | Qwen (incl. Qwen3 Coder 30B), gpt-oss, Gemma, Nemotron, Devstral 2, Ministral 3 8B / 3B, Voxtral, Kimi K2.5 / K2 Thinking, GLM, MiniMax | |
+| `OPENAI_GPT_5_6` | – | – | – | 1 / 2048 / 4096 | GPT-5.4, GPT-5.5, GPT-5.6 Terra/Sol/Luna, GPT-6 Astra/Sol/Luna, GPT-6.1 Terra/Sol, GPT-6.2 Astra/Sol, Grok 4.6 / 4.7, Kimi K3 / K3.1 | Don't accept the `temperature` field |
 
 Sets are frozen dataclasses shared between models, so they can't be changed by accident.
 
@@ -149,8 +149,8 @@ currently check `vision` (image uploads) and `document_chat` (document uploads).
 | `TEXT_NO_TOOLS` | vision, tool_use, streaming_tool_use | Llama 2, Nova 2 Lite (us.), DeepSeek R1 |
 | `NO_VISION` | vision | Nova Micro |
 | `COHERE_FEATURES` | vision, guardrails | Command R / R+ |
-| `TEXT_ONLY_TOOLS` | document_chat, vision | DeepSeek V3.2 ("doesn't support documents"); GPT-5.5 (accepts images but ignores them); tool use works, also streaming |
-| `NO_DOCUMENTS` | document_chat | GPT-5.4, GPT-6 Astra / Sol / Luna, GPT-6.1 Terra / Sol, GPT-6.2 Astra / Sol (Converse rejects `document` blocks and images inside `toolResult`) |
+| `TEXT_ONLY_TOOLS` | document_chat, vision | DeepSeek V3.2 ("doesn't support documents"); GPT-5.5 (accepts images but ignores them); Devstral 2, Voxtral, Kimi K2 Thinking, GLM, MiniMax, Qwen3 Coder 30B; tool use works, also streaming |
+| `NO_DOCUMENTS` | document_chat | GPT-5.4, GPT-6 Astra / Sol / Luna, GPT-6.1 Terra / Sol, GPT-6.2 Astra / Sol, Grok 4.6 / 4.7, Kimi K3 / K3.1 / K2.5, Ministral 3 8B / 3B (Converse rejects `document` blocks and images inside `toolResult`) |
 | `MISTRAL_SMALL_FEATURES` | document_chat, vision, streaming_tool_use | Mistral Small 24.02 |
 
 Build a new set with `all_features_except(Feature.VISION, ...)`; it rejects unknown names.
@@ -177,6 +177,10 @@ them, but they don't appear in `listed_models()`. This covers:
   2026-10-12). Bedrock returns *"This model version has reached the end of its
   life"*. Removing them would make
   `FOUNDATION_MODELS.find()` return `None` on older pages that still list them.
+
+Not added at all (2026-11-22): GLM 5.3 ("not available for this account"),
+Palmyra Vision 7B (system prompts and tools fail), Nova Sonic and Pegasus (not
+chat models), and provisioned-throughput-only variants.
 
 ---
 
