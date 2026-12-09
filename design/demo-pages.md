@@ -51,7 +51,7 @@ Settings come from `cmn_settings.py` (`.env` / environment) unless noted. "Catal
 
 ### `3_9_01_bedrock_harness_chat.py` — AgentCore harness chat
 - **UI:** pick a harness (refresh, Show Details), model, optional temperature / max tokens, system prompt override. Session Info (session, actor, memory IDs). Buttons: View Memory Events, View Long-Term Memory (list or search by namespace), View Sessions (preview, resume), Run Command (shell in the harness microVM; presets like `python --version`, `pip list`, `df -h`), New Session. Streaming replies with "Calling <tool>" status.
-- **APIs:** `bedrock-agentcore-control` list_harnesses, get_harness, get_memory; `bedrock-agentcore` invoke_harness (stream), invoke_agent_runtime_command, list_sessions, list_events, list_memory_records, query_memory; `bedrock-agent-runtime` end_session. Models: Sonnet 4.6 (default), Sonnet 5, Opus 4.8.
+- **APIs:** `bedrock-agentcore-control` list_harnesses, get_harness, get_memory; `bedrock-agentcore` invoke_harness (stream), invoke_agent_runtime_command, list_sessions, list_events, list_memory_records, query_memory; `bedrock-agent-runtime` end_session. Models: Fable 5.2 / 5.1, Opus 5.5 / 4.8, Sonnet 5.5 / 5.0 / 4.6 (default), Haiku 5.5.
 - **Settings:** an AgentCore harness in `AWS_REGION`; memory configured on it for memory features. Actor ID fixed to `default-user`.
 - **Try:** select a harness, Run Command → "OS info", chat, then View Sessions and resume.
 

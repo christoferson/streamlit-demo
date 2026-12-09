@@ -13,19 +13,34 @@ logging.basicConfig(level=logging.INFO)
 
 # Model configuration map — add new models here only
 HARNESS_MODEL_CONFIGS = {
-    "global.anthropic.claude-sonnet-4-6": {
-        "temperature_supported": True,
-        "temperature_default": 0.1,
+    "global.anthropic.claude-fable-5-2": {
+        "temperature_supported": False,
     },
-    "global.anthropic.claude-sonnet-5": {
+    "global.anthropic.claude-fable-5-1": {
+        "temperature_supported": False,
+    },
+    "global.anthropic.claude-opus-5-5": {
         "temperature_supported": False,
     },
     "global.anthropic.claude-opus-4-8": {
         "temperature_supported": False,
     },
+    "global.anthropic.claude-sonnet-5-5": {
+        "temperature_supported": False,
+    },
+    "global.anthropic.claude-sonnet-5": {
+        "temperature_supported": False,
+    },
+    "global.anthropic.claude-sonnet-4-6": {
+        "temperature_supported": True,
+        "temperature_default": 0.1,
+    },
+    "global.anthropic.claude-haiku-5-5": {
+        "temperature_supported": False,
+    },
 }
 HARNESS_MODEL_IDS = list(HARNESS_MODEL_CONFIGS.keys())
-HARNESS_MODEL_DEFAULT = HARNESS_MODEL_IDS[0]
+HARNESS_MODEL_DEFAULT = "global.anthropic.claude-sonnet-4-6"
 
 st.set_page_config(
     page_title="Bedrock Agent Harness",
@@ -1169,9 +1184,10 @@ with st.sidebar:
                 temp_default = model_cfg.get("temperature_default", 0.1)
                 st.slider("Temperature", min_value=0.0, max_value=1.0, value=temp_default, step=0.05, key="harness_temperature")
             else:
-                st.session_state["harness_temperature"] = None
+                # Drop the key (not None): a None value would be picked up by the slider when re-enabled
+                st.session_state.pop("harness_temperature", None)
         else:
-            st.session_state["harness_temperature"] = None
+            st.session_state.pop("harness_temperature", None)
             st.markdown(":orange[Temperature not supported for this model]")
 
         mt_default = st.session_state.harness_configured_max_tokens or 4096
@@ -1179,7 +1195,7 @@ with st.sidebar:
         if override_mt:
             st.number_input("Max Tokens", min_value=1, max_value=64000, value=mt_default, step=256, key="harness_max_tokens")
         else:
-            st.session_state["harness_max_tokens"] = None
+            st.session_state.pop("harness_max_tokens", None)
 
     st.markdown("##### System Prompt")
     st.markdown("""<style>
