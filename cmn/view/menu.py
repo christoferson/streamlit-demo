@@ -333,4 +333,21 @@ MENU_SECTIONS: dict[str, list[MenuPage]] = {
             try_this="Click any row, then generate new data.",
         ),
     ],
+    "Streamlit lab": [
+        MenuPage(
+            "demos/15_1_1_settings_panel_chat.py", "Chat with a settings panel", ":material/right_panel_open:",
+            "Chat with any model in the catalog, with the settings in a panel that slides in from the right "
+            "instead of in the sidebar. A try-out of Streamlit's side dialog.",
+            details=(
+                "The settings icon in the bar above the input opens a right-side panel: model, temperature / top P / top K, max tokens, "
+                "system message",
+                "Changes are kept however you close the panel; Reset goes back to the defaults",
+                "Last response tokens and latency, in the panel and in the bar above the input",
+                "Attach images or documents; save and load signed conversations",
+            ),
+            services=("Bedrock Converse API", "st.dialog"),
+            try_this="Open Settings, switch to a GPT model, close the panel and ask the same question again.",
+            differs="Chat with any model with its sidebar replaced by a side panel. No CloudWatch logging or guide.",
+        ),
+    ],
 }

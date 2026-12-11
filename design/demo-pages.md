@@ -171,3 +171,11 @@ Settings come from `cmn_settings.py` (`.env` / environment) unless noted. "Catal
 
 ### `12_1_1_dataset.py` — Table row selection
 - **UI:** random table of 50 animals; `SelectboxColumn` status, `ProgressColumn` health; selecting a row shows details; regenerate button. No AWS calls.
+
+## Streamlit lab
+
+### `15_1_1_settings_panel_chat.py` — Chat with a settings panel (added 2026-12-11)
+- **UI:** `3_5_13`'s chat (catalog model, attachments, delete exchange, clear, signed download) with no sidebar settings. A Settings icon at the right end of the bar above the input, after Download, opens `st.dialog(position="right", width="medium", on_dismiss="rerun")`: model (+ provider, ID, attachment types), temperature / top P / top K if supported, max tokens (clamped to the new model's range on switch), system message, Last Response (tokens in / out, latency), Load Conversation, Reset, Done. The input bar also shows last-response total tokens and latency. Dropped from `3_5_13`: CloudWatch logging, Guide, Export menu, audio input, Info Panel column.
+- **State:** settings live in `lab_chat_settings` (a dict, model stored as the `FoundationModel`). Opening the dialog copies it into `lab_chat_w_*` widget keys; each dialog rerun copies them back, since widget state is dropped while the dialog is closed. Messages in `lab_chat_messages`, separate from `3_5_13`.
+- **APIs:** `converse_stream` via `build_converse_request` / `process_stream`. Default model `global.anthropic.claude-sonnet-5`.
+- **Settings:** `CONVERSE_CH_*` (signing), `AWS_REGION`. Needs Streamlit 1.68+ (`position=`, `on_dismiss=`).

@@ -99,6 +99,14 @@ Featured pages are marked ★.
 | Structured output | `13_1_1_resformat.py` | |
 | Table row selection | `12_1_1_dataset.py` | No AWS calls |
 
+### Streamlit lab
+
+Pages that try out new Streamlit features, usually on top of an existing demo.
+
+| Menu title | File | Notes |
+|---|---|---|
+| Chat with a settings panel | `15_1_1_settings_panel_chat.py` | `3_5_13` with settings in `st.dialog(position="right")`. Needs Streamlit 1.68+ |
+
 ## Not in the menu
 
 These files are still in `demos/` but are left out until fixed. Status from a load test and a
