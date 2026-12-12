@@ -368,6 +368,7 @@ FOUNDATION_MODELS = FoundationModelCatalog([
     FoundationModel("amazon.nova-micro-v1:0", "Amazon Nova Micro", _AMAZON, NOVA, NO_VISION, listed=False),
 
     # --- OpenAI ---
+    FoundationModel("global.openai.gpt-6.3-astra", "GPT-6.3 Astra", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),  # 2026-12-11
     FoundationModel("global.openai.gpt-6.2-astra", "GPT-6.2 Astra", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
     FoundationModel("global.openai.gpt-6.2-sol", "GPT-6.2 Sol", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
     FoundationModel("global.openai.gpt-6.1-terra", "GPT-6.1 Terra", _OPENAI, OPENAI_GPT_5_6, NO_DOCUMENTS),
