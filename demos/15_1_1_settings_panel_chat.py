@@ -1,11 +1,7 @@
 """
 Streamlit lab: the 3_5_13 chat with its settings in a right-side drawer, st.dialog(position="right")
-(Streamlit 1.68+), instead of the sidebar.
-
-Dialog state: the dialog only renders while open, and Streamlit drops the state of widgets that
-aren't rendered, so the settings live in a plain session-state dict (SETTINGS_KEY). Opening the
-dialog copies that dict into the widget keys; every dialog rerun copies the widget values back.
-Closing it (Done, X, Esc, click outside) reruns the whole page so the chat picks up the changes.
+(Streamlit 1.68+), instead of the sidebar. The drawer is cmn/view/settings_dialog.py; this page adds
+Last Response and Load Conversation to it.
 """
 import streamlit as st
 import boto3
@@ -18,8 +14,9 @@ from io import BytesIO
 
 from cmn.bedrock_models import FOUNDATION_MODELS, FoundationModel
 from cmn.view.mime_constants import mime_mapping_document, mime_mapping_image
+from cmn.view.settings_dialog import ChatSettingsDialog
 from cmn.bedrock.converse import (
-    InferenceSettings, build_converse_request, process_stream,
+    build_converse_request, process_stream,
     strip_binary_content, trim_conversation_history, validate_conversation_structure,
 )
 from datetime import datetime
@@ -34,8 +31,6 @@ AVATARS = {"user": ":material/person:", "assistant": ":material/smart_toy:", "sy
 
 MESSAGES_KEY = "lab_chat_messages"
 METRICS_KEY = "lab_chat_last_metrics"
-SETTINGS_KEY = "lab_chat_settings"
-WIDGET_PREFIX = "lab_chat_w_"   # widget keys inside the dialog: lab_chat_w_<setting name>
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
@@ -76,25 +71,13 @@ Please think through each step carefully before responding to ensure clarity, co
 If any part of the query is unclear, don't hesitate to ask for clarification to provide the most accurate and helpful response possible.
 """
 
-
-def default_settings():
-    fm = FOUNDATION_MODELS.find("global.anthropic.claude-sonnet-5")
-    return {
-        "model": fm,
-        "temperature": 0.1,
-        "top_p": 1.0,
-        "top_k": 250,
-        "max_tokens": fm.inference_parameters.max_tokens.default_value,
-        "system_msg": opt_system_msg_int,
-    }
-
+SETTINGS = ChatSettingsDialog(key="lab_chat", models=opt_model_list,
+                              default_model_id="global.anthropic.claude-sonnet-5", default_system_msg=opt_system_msg_int)
 
 if MESSAGES_KEY not in st.session_state:
     st.session_state[MESSAGES_KEY] = []
-if SETTINGS_KEY not in st.session_state:
-    st.session_state[SETTINGS_KEY] = default_settings()
 
-settings = st.session_state[SETTINGS_KEY]
+settings = SETTINGS.settings()
 
 ####################################################################################
 
@@ -161,50 +144,9 @@ def build_attachment_blocks(files):
     return blocks, unsupported
 
 ####################################################################################
-# Settings drawer
+# Extra sections in the settings drawer
 
-def open_settings():
-    """Copy the saved settings into the dialog's widget keys, then open it"""
-    for name, value in st.session_state[SETTINGS_KEY].items():
-        st.session_state[WIDGET_PREFIX + name] = value
-    settings_dialog()
-
-
-@st.dialog("Settings", width="medium", position="right", icon=":material/tune:", on_dismiss="rerun")
-def settings_dialog():
-    w = lambda name: WIDGET_PREFIX + name  # noqa: E731
-
-    st.markdown(":blue[**Model**]")
-    fm: FoundationModel = st.selectbox("Model", options=opt_model_list, format_func=lambda model: model.display_name,
-                                       key=w("model"), label_visibility="collapsed")
-    features = [label for feature, label in (("vision", "Images"), ("document_chat", "Documents"))
-                if fm.is_feature_supported(feature)]
-    st.caption(f"{fm.provider} · `{fm.model_id}`" + (f" · attachments: {', '.join(features)}" if features else ""))
-
-    st.markdown(":blue[**Inference**]")
-    params = fm.inference_parameters
-    # Switching models can leave max tokens outside the new model's range
-    max_tokens = params.max_tokens
-    st.session_state[w("max_tokens")] = min(max(st.session_state[w("max_tokens")], max_tokens.min_value), max_tokens.max_value)
-
-    if params.temperature.is_supported:
-        st.slider("Temperature", min_value=0.0, max_value=1.0, step=0.1, key=w("temperature"))
-    if params.top_p.is_supported:
-        st.slider("Top P", min_value=0.0, max_value=1.0, step=0.1, key=w("top_p"))
-    if params.top_k.is_supported:
-        st.slider("Top K", min_value=0, max_value=500, step=1, key=w("top_k"))
-    if not (params.temperature.is_supported or params.top_p.is_supported or params.top_k.is_supported):
-        st.caption(":orange[This model takes no sampling parameters]")
-    st.slider("Max Tokens", min_value=max_tokens.min_value, max_value=max_tokens.max_value, step=1, key=w("max_tokens"))
-
-    st.markdown(":blue[**System Message**]")
-    st.text_area("System Message", key=w("system_msg"), height=180, label_visibility="collapsed")
-
-    # Save on every dialog rerun, so closing it any way keeps the changes. A slider hidden for
-    # this model may have lost its key; keep the saved value then.
-    saved = st.session_state[SETTINGS_KEY]
-    st.session_state[SETTINGS_KEY] = {name: st.session_state.get(w(name), saved[name]) for name in saved}
-
+def settings_extra():
     if METRICS_KEY in st.session_state:
         last_model_name, last_metrics = st.session_state[METRICS_KEY]
         st.markdown(":blue[**Last Response**]")
@@ -216,24 +158,15 @@ def settings_dialog():
                 st.metric("Latency", f"{last_metrics.latency_ms:,} ms")
 
     st.markdown(":blue[**Conversation**]")
-    uploaded_conversation = st.file_uploader("Load a downloaded conversation", type=["json"], key=w("upload"))
+    uploaded_conversation = st.file_uploader("Load a downloaded conversation", type=["json"], key="lab_chat_upload")
     if uploaded_conversation is not None and st.button("Load Conversation", icon=":material/upload:"):
         if upload_conversation(uploaded_conversation):
-            st.rerun()
-
-    with st.container(horizontal=True):
-        if st.button("Reset", icon=":material/restart_alt:", type="tertiary", help="Back to the default model and settings"):
-            st.session_state[SETTINGS_KEY] = default_settings()
-            st.rerun()
-        st.space("stretch")
-        if st.button("Done", type="primary"):
             st.rerun()
 
 ####################################################################################
 # Chat
 
 opt_fm: FoundationModel = settings["model"]
-params = opt_fm.inference_parameters
 
 st.markdown(f"#### :material/right_panel_open: :blue[{PAGE_TITLE}]")
 
@@ -270,10 +203,7 @@ if opt_fm.is_feature_supported("vision"):
 
 with st.bottom:
     with st.container(horizontal=True, width="stretch", horizontal_alignment="right", vertical_alignment="center", border=False, height="content", gap="xxsmall", autoscroll=False):
-        current_settings = [f":material/smart_toy: **{opt_fm.display_name}**"]
-        if params.temperature.is_supported:
-            current_settings.append(f"Temperature {settings['temperature']:.1f}")
-        current_settings.append(f"Max tokens {settings['max_tokens']:,}")
+        current_settings = SETTINGS.summary()
         if METRICS_KEY in st.session_state:
             _, last_metrics = st.session_state[METRICS_KEY]
             current_settings.append(f"Last {last_metrics.total_tokens:,} tokens, {last_metrics.latency_ms:,} ms")
@@ -297,7 +227,7 @@ with st.bottom:
         else:
             st.button(":material/archive:", type="tertiary", help="Download Conversation (no data)", disabled=True)
         if st.button(":material/tune:", type="tertiary", help="Settings", key="lab_chat_open_settings"):
-            open_settings()
+            SETTINGS.open(extra=settings_extra)
         st.space(size="small")
 
     chat_input_prompt = st.chat_input(
@@ -335,8 +265,7 @@ if chat_input_prompt and chat_input_prompt.text:
         message_history,
         settings["system_msg"],
         # Values for parameters the model doesn't support are dropped by the builder
-        InferenceSettings(max_tokens=settings["max_tokens"], temperature=settings["temperature"],
-                          top_p=settings["top_p"], top_k=settings["top_k"]),
+        SETTINGS.inference_settings(),
     )
 
     with st.spinner('Processing...'):

@@ -246,6 +246,7 @@ MENU_SECTIONS: dict[str, list[MenuPage]] = {
             "composition.",
             details=(
                 "Multi-turn questions about one image",
+                "Pick any image-capable model (Claude, Nova, GPT, Llama 4 and more) in the settings panel",
                 "One click adds Amazon Rekognition's labels and dominant colors for comparison",
             ),
             services=("Bedrock Converse API", "Amazon Rekognition"),

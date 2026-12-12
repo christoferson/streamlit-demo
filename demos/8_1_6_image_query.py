@@ -9,6 +9,8 @@ import io
 import base64
 from PIL import Image
 from cmn.bedrock_models import FOUNDATION_MODELS, FoundationModel
+from cmn.bedrock.converse import build_converse_request, process_stream
+from cmn.view.settings_dialog import ChatSettingsDialog
 
 from botocore.exceptions import ClientError
 
@@ -78,16 +80,8 @@ mime_mapping = {
         "image/jpeg": "JPEG"
     }
 
-opt_model_id_list = [
-    "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
-    # "anthropic.claude-3-5-sonnet-20241022-v2:0",
-    # "anthropic.claude-3-5-sonnet-20240620-v1:0",
-    # "anthropic.claude-3-sonnet-20240229-v1:0",
-    # "anthropic.claude-3-haiku-20240307-v1:0",
-    # "meta.llama3-2-11b-instruct-v1:0", #OK
-    # "meta.llama3-2-90b-instruct-v1:0", #A client error occurred: Invocation of model ID meta.llama3-2-90b-instruct-v1:0 with on-demand throughput isn’t supported. Retry your request with the ID or ARN of an inference profile that contains this model.
-    # "us.amazon.nova-pro-v1:0",
-]
+# Every listed catalog model that accepts images; see design/model-catalog.md
+opt_model_list = [model for model in FOUNDATION_MODELS.listed_models() if model.is_feature_supported("vision")]
 
 mime_mapping_image = {
     "image/png": "png",
@@ -136,83 +130,59 @@ Guidelines for your responses:
 
 Always base your responses solely on the content of the provided image(s) and the specific query. If additional context or clarification is needed, please ask for it before proceeding with your analysis."""
 
-with st.sidebar:
-    opt_model_id = st.selectbox(label="Model ID", options=opt_model_id_list, index = 0, key="model_id")
+SETTINGS = ChatSettingsDialog(key="menu_image_query", models=opt_model_list,
+                              default_model_id="global.anthropic.claude-sonnet-5", default_system_msg=SYSTEM_PROMPT)
+settings = SETTINGS.settings()
+opt_fm: FoundationModel = settings["model"]
 
-opt_fm: FoundationModel = FOUNDATION_MODELS.find(opt_model_id)
+@st.cache_resource
+def get_bedrock_runtime(region=None):
+    """bedrock-runtime client for a model's region override (FoundationModel.region), else AWS_REGION"""
+    return boto3.client('bedrock-runtime', region_name=region or AWS_REGION)
 
-opt_fm_max_tokens = opt_fm.inference_parameters.max_tokens
-opt_fm_temperature = opt_fm.inference_parameters.temperature
-opt_fm_top_p = opt_fm.inference_parameters.top_p
-opt_fm_top_k = opt_fm.inference_parameters.top_k
-
-with st.sidebar:
-    if opt_fm_temperature.is_supported:
-        opt_temperature = st.slider(label="Temperature", min_value=0.0, max_value=1.0, value=0.1, step=0.1, key="temperature")
-    else:
-        opt_temperature = 0.0
-    if opt_fm_top_p.is_supported:
-        opt_top_p = st.slider(label="Top P", min_value=0.0, max_value=1.0, value=1.0, step=0.1, key="top_p")
-    else:
-        opt_top_p = 0.0
-    if opt_fm_top_k.is_supported:
-        opt_top_k = st.slider(label="Top K", min_value=0, max_value=500, value=250, step=1, key="top_k")
-    else:
-        opt_top_k = 0
-    opt_max_tokens = st.slider(label="Max Tokens", min_value=opt_fm_max_tokens.min_value, max_value=opt_fm_max_tokens.max_value, value=opt_fm_max_tokens.default_value, step=1, key="max_tokens")
-    opt_system_msg = st.text_area(label="System Message", value=SYSTEM_PROMPT, key="system_msg")
-
-bedrock_runtime = boto3.client('bedrock-runtime', region_name=AWS_REGION)
-bedrock_runtime_us_west_2 = boto3.client('bedrock-runtime', region_name="us-west-2")
 rekognition = boto3.client('rekognition', region_name=AWS_REGION)
+
+AVATARS = {"user": ":material/person:", "assistant": ":material/smart_toy:"}
 
 st.markdown("💬 :blue[Image Query 8.1.6]")
 
-# Create main layout with right sidebar
-main_col, right_sidebar_col = st.columns([3, 1])
+# Initialize session state
+if "menu_image_query_messages" not in st.session_state:
+    st.session_state["menu_image_query_messages"] = []
 
-# Right sidebar for image upload
-with right_sidebar_col:
-    st.markdown("##### Image")
+# The uploaded image: {"name", "bytes", "format"}. Kept here because the uploader lives in the
+# Image drawer and its state is dropped when the drawer closes.
+IMAGE_KEY = "menu_image_query_image"
 
-    uploaded_file = st.file_uploader(
-        "Upload Image",
-        type=["PNG", "JPEG"],
-        accept_multiple_files=False,
-        label_visibility="collapsed",
-    )
 
-    uploaded_file_name = None
-    actual_image_format = None
-    uploaded_file_bytes = None
-    uploaded_file_type = None
-    uploaded_file_base64 = None
-
+@st.dialog("Image", width="medium", position="right", icon=":material/image:", on_dismiss="rerun")
+def image_dialog():
+    """Upload / preview / analyze the image the next questions are about"""
+    uploaded_file = st.file_uploader("Upload Image", type=["PNG", "JPEG"], accept_multiple_files=False,
+                                     label_visibility="collapsed",
+                                     key=f"menu_image_query_upload_{st.session_state.get('menu_image_query_uploader_key', 0)}")
     if uploaded_file:
-        uploaded_file_bytes = uploaded_file.getvalue()
         image = Image.open(uploaded_file)
-        uploaded_file_name = uploaded_file.name
-        uploaded_file_type = uploaded_file.type
-        # Detect actual image format from PIL
+        # Actual format from PIL, not the MIME type; Bedrock wants "jpeg" for .jpg
         actual_image_format = image.format.lower() if image.format else None
-        st.image(
-            image, caption='Uploaded Image',
-            width='stretch',
-        )
-        print(f"Uploaded MIME type: {uploaded_file_type}, Actual format: {actual_image_format}")
+        if actual_image_format == "jpg":
+            actual_image_format = "jpeg"
+        st.session_state[IMAGE_KEY] = {"name": uploaded_file.name, "bytes": uploaded_file.getvalue(), "format": actual_image_format}
 
-        # Base64 conversion (currently unused but kept for potential future use)
-        if uploaded_file_type in mime_mapping:
-            uploaded_file_base64 = image_to_base64(image, mime_mapping[uploaded_file_type])
-
-    # Rekognition analysis section
-    if uploaded_file:
-    
-        st.markdown("**Image Analysis**")
-        if st.button("Analyze with Rekognition", width='stretch'):
+    saved_image = st.session_state.get(IMAGE_KEY)
+    if saved_image:
+        st.image(saved_image["bytes"], caption=saved_image["name"], width="stretch")
+        with st.container(horizontal=True):
+            analyze = st.button("Analyze with Rekognition")
+            if st.button("Remove", icon=":material/close:", type="tertiary", help="Ask without an image"):
+                st.session_state.pop(IMAGE_KEY, None)
+                # New uploader key empties the uploader, so the file isn't saved again
+                st.session_state["menu_image_query_uploader_key"] = st.session_state.get("menu_image_query_uploader_key", 0) + 1
+                st.rerun(scope="fragment")
+        if analyze:
             with st.spinner("Analyzing..."):
                 response = rekognition.detect_labels(
-                    Image={'Bytes': uploaded_file_bytes},
+                    Image={'Bytes': saved_image["bytes"]},
                     Features=['IMAGE_PROPERTIES'],
                     Settings={
                         'ImageProperties': {
@@ -232,178 +202,102 @@ with right_sidebar_col:
                             st.markdown("**Dominant Colors:**")
                             st.write(fg_dominant_colors)
 
-    # Clear conversation history button
-    st.divider()
-    st.markdown("##### Conversation")
-    message_count = len(st.session_state.get("menu_image_query_messages", []))
-    st.caption(f"{message_count} messages")
+    with st.container(horizontal=True):
+        st.space("stretch")
+        if st.button("Done", type="primary"):
+            st.rerun()
 
-    if st.button(":material/delete_history: Clear History",
-                    width='stretch',
-                    type="secondary",
-                    disabled=(message_count == 0)):
-        st.session_state.menu_image_query_messages = []
-        st.rerun()
 
-# Initialize session state
-if "menu_image_query_messages" not in st.session_state:
-    st.session_state["menu_image_query_messages"] = []
+# Chat history flows down the page, like 3_5_13 / 15_1_1
+for msg in st.session_state.menu_image_query_messages:
+    with st.chat_message(msg["role"], avatar=AVATARS.get(msg["role"])):
+        if isinstance(msg["content"], list):
+            for content_item in msg["content"]:
+                if isinstance(content_item, dict) and "text" in content_item:
+                    st.markdown(content_item["text"])
+        else:
+            st.markdown(msg["content"])
 
-# Main chat area - display messages in a container
-with main_col:
-    # Container for chat history
-    chat_container = st.container(height=400)
+# Settings bar and chat input pinned to the bottom of the viewport
+with st.bottom:
+    with st.container(horizontal=True, width="stretch", vertical_alignment="center", gap="xxsmall"):
+        current_settings = SETTINGS.summary()
+        if IMAGE_KEY in st.session_state:
+            current_settings.append(f":material/image: {st.session_state[IMAGE_KEY]['name']}")
+        else:
+            current_settings.append("No image")
+        if "menu_image_query_last_metrics" in st.session_state:
+            last_metrics = st.session_state["menu_image_query_last_metrics"]
+            current_settings.append(f"Last {last_metrics.total_tokens:,} tokens, {last_metrics.latency_ms:,} ms")
+        st.markdown(":gray[" + " · ".join(current_settings) + "]")
+        st.space("stretch")
+        message_count = len(st.session_state.menu_image_query_messages)
+        st.markdown(f":violet[**{message_count}**]", help="Messages in conversation history")
+        if st.button(":material/delete_history:", type="tertiary", help="Clear Conversation", disabled=(message_count == 0)):
+            st.session_state.menu_image_query_messages = []
+            st.rerun()
+        if st.button(":material/image:", type="tertiary", help="Image", key="menu_image_query_open_image"):
+            image_dialog()
+        if st.button(":material/tune:", type="tertiary", help="Settings", key="menu_image_query_open_settings"):
+            SETTINGS.open()
 
-    with chat_container:
-        idx = 1
-        for msg in st.session_state.menu_image_query_messages:
-            idx = idx + 1
-            with st.chat_message(msg["role"]):
-                if isinstance(msg["content"], list):
-                    # For messages with list content (like those with images)
-                    for content_item in msg["content"]:
-                        if isinstance(content_item, dict) and "text" in content_item:
-                            st.write(content_item["text"])
-                else:
-                    # For simple text messages
-                    st.write(msg["content"])
-
-    # Chat input at the bottom of the main column
-    prompt = st.chat_input()
+    prompt = st.chat_input(placeholder=f"Ask {opt_fm.display_name} about the image")
 
 # Process the prompt if provided
 if prompt:
     message_history = st.session_state.menu_image_query_messages.copy()
 
     message_user_latest = {"role": "user", "content": [{ "text": prompt }]}
-    if uploaded_file_name and actual_image_format:
-        content = message_user_latest['content']
-        # Use actual detected format instead of MIME type
-        if actual_image_format in ["png", "jpeg", "jpg", "gif", "webp"]:
-            # Normalize jpg to jpeg for Bedrock
-            bedrock_format = "jpeg" if actual_image_format == "jpg" else actual_image_format
-            content.append(
+    saved_image = st.session_state.get(IMAGE_KEY)
+    if saved_image:
+        if saved_image["format"] in ["png", "jpeg", "gif", "webp"]:
+            message_user_latest['content'].append(
                 {
                     "image": {
-                        "format": bedrock_format,
+                        "format": saved_image["format"],
                         "source": {
-                            "bytes": uploaded_file_bytes,
+                            "bytes": saved_image["bytes"],
                         }
                     },
                 }
             )
         else:
-            st.write(f"Not supported image format: {actual_image_format}")
+            st.write(f"Not supported image format: {saved_image['format']}")
     message_history.append(message_user_latest)
 
-    # Display user message in the chat container
-    with main_col:
-        with chat_container:
-            st.chat_message("user").write(prompt)
+    st.chat_message("user", avatar=AVATARS["user"]).write(prompt)
 
-    system_prompts = [{"text" : opt_system_msg}]
-
-    inference_config = {
-        "maxTokens": opt_max_tokens,
-        #stopSequences
-    }
-
-    if opt_fm_temperature.is_supported:
-        inference_config["temperature"] = opt_temperature
-
-    if opt_fm_top_p.is_supported:
-        inference_config["topP"] = opt_top_p
-
-    additional_model_fields = {}
-
-    if opt_fm_top_k.is_supported:
-        additional_model_fields[opt_fm_top_k.name] = opt_top_k
-
-    # If additional_model_fields is an empty dictionary, set it to None
-    if additional_model_fields == {}:
-        additional_model_fields = None
+    request = build_converse_request(opt_fm, message_history, settings["system_msg"], SETTINGS.inference_settings())
 
     with st.spinner('Processing...'):
         try:
-            if "anthropic.claude-3-5-sonnet-20241022-v2:0" == opt_model_id or "us.anthropic.claude-3-5-sonnet-20241022-v2:0" == opt_model_id:
-                response = bedrock_runtime_us_west_2.converse_stream(
-                    modelId=opt_model_id,
-                    messages=message_history,
-                    system=system_prompts,
-                    inferenceConfig=inference_config,
-                    additionalModelRequestFields=additional_model_fields
-                )
+            response = get_bedrock_runtime(opt_fm.region).converse_stream(**request)
+
+            with st.chat_message("assistant", avatar=AVATARS["assistant"]):
+                result_area = st.empty()
+                streamed_chunks = []
+
+                def show_text_delta(chunk):
+                    streamed_chunks.append(chunk)
+                    result_area.write("".join(streamed_chunks))
+
+                result = process_stream(response["stream"], on_text_delta=show_text_delta)
+                # Shown in the bar above the input; kept in session state so it survives the rerun
+                st.session_state["menu_image_query_last_metrics"] = result.metrics
+
+                if result.errors:
+                    result_area.write(f"{result.text}\n\n:red[{'; '.join(result.errors)}]")
+                elif result.stop_reason_display:
+                    result_area.write(f"{result.text}\n\n:red[Generation Stopped: {result.stop_reason_display}]")
+
+            if result.errors:
+                # Shown but not saved, so the error is never replayed to the model
+                logger.error("Stream error: %s", result.errors)
             else:
-                response = bedrock_runtime.converse_stream(
-                    modelId=opt_model_id,
-                    messages=message_history,
-                    system=system_prompts,
-                    inferenceConfig=inference_config,
-                    additionalModelRequestFields=additional_model_fields
-                )
-
-            # Display streaming response in the chat container
-            result_text = ""
-            with main_col:
-                with chat_container:
-                    with st.chat_message("assistant"):
-                        result_container = st.container(border=True)
-                        result_area = st.empty()
-                        stream = response.get('stream')
-                        for event in stream:
-
-                            if 'messageStart' in event:
-                                pass
-
-                            if 'contentBlockDelta' in event:
-                                text = event['contentBlockDelta']['delta']['text']
-                                result_text += f"{text}"
-                                result_area.write(result_text)
-
-                            if 'messageStop' in event:
-                                #'stopReason': 'end_turn'|'tool_use'|'max_tokens'|'stop_sequence'|'content_filtered'
-                                stop_reason = event['messageStop']['stopReason']
-                                if stop_reason == 'end_turn':
-                                    pass
-                                else:
-                                    stop_reason_display = stop_reason
-                                    if stop_reason == 'max_tokens':
-                                        stop_reason_display = "Insufficient Tokens. Increaes MaxToken Settings."
-                                    result_text_error = f"{result_text}\n\n:red[Generation Stopped: {stop_reason_display}]"
-                                    result_area.write(result_text_error)
-
-                            if 'metadata' in event:
-                                metadata = event['metadata']
-                                if 'usage' in metadata:
-                                    input_token_count = metadata['usage']['inputTokens']
-                                    output_token_count = metadata['usage']['outputTokens']
-                                    total_token_count = metadata['usage']['totalTokens']
-                                if 'metrics' in event['metadata']:
-                                    latency = metadata['metrics']['latencyMs']
-                                stats = f"| token.in={input_token_count} token.out={output_token_count} token={total_token_count} latency={latency} "
-                                result_container.write(stats)
-
-                            if "internalServerException" in event:
-                                exception = event["internalServerException"]
-                                result_text += f"\n{exception}"
-                                result_area.write(result_text)
-                            if "modelStreamErrorException" in event:
-                                exception = event["modelStreamErrorException"]
-                                result_text += f"\n{exception}"
-                                result_area.write(result_text)
-                            if "throttlingException" in event:
-                                exception = event["throttlingException"]
-                                result_text += f"\n{exception}"
-                                result_area.write(result_text)
-                            if "validationException" in event:
-                                exception = event["validationException"]
-                                result_text += f"\n{exception}"
-                                result_area.write(result_text)
-
-            # When storing messages in session state, modify the format:
-            st.session_state.menu_image_query_messages.append({"role": "user", "content": [{"text": prompt}]})
-            st.session_state.menu_image_query_messages.append({"role": "assistant", "content": [{"text": result_text}]})
-            st.rerun()
+                # History keeps the text only; the image goes with the newest question
+                st.session_state.menu_image_query_messages.append({"role": "user", "content": [{"text": prompt}]})
+                st.session_state.menu_image_query_messages.append({"role": "assistant", "content": [{"text": result.text}]})
+                st.rerun()
 
         except ClientError as err:
             message = err.response["Error"]["Message"]
